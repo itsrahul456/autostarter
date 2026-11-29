@@ -51,8 +51,16 @@ class MainActivity : Activity() {
     private lateinit var statusSub: TextView
     private lateinit var statusChip: TextView
     private lateinit var permBtn: Button
+    private lateinit var stopBtn: Button
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun stopWatching() {
+        getSharedPreferences("cfg", MODE_PRIVATE).edit().remove("target").apply()
+        stopService(Intent(this, WatcherService::class.java))
+        refresh()
+        appAdapter.notifyDataSetChanged()
+    }
 
     private fun rounded(color: Int, radiusDp: Int, stroke: Int? = null) = GradientDrawable().apply {
         setColor(color)
@@ -135,6 +143,14 @@ class MainActivity : Activity() {
             }
         }
         root.addView(permBtn, LinearLayout.LayoutParams(MATCH, dp(48)).apply { topMargin = dp(12) })
+        stopBtn = Button(this).apply {
+            text = "Band karo (Off)"
+            isAllCaps = false
+            setTextColor(Color.parseColor("#DC2626"))
+            background = rounded(Color.parseColor("#FEE2E2"), 12)
+            setOnClickListener { stopWatching() }
+        }
+        root.addView(stopBtn, LinearLayout.LayoutParams(MATCH, dp(48)).apply { topMargin = dp(8) })
 
         // Search box
         val search = EditText(this).apply {
@@ -229,6 +245,7 @@ class MainActivity : Activity() {
             setChip("● Active", Color.parseColor("#16A34A"), Color.parseColor("#DCFCE7"))
         }
         permBtn.visibility = if (Settings.canDrawOverlays(this)) View.GONE else View.VISIBLE
+        stopBtn.visibility = if (target == null) View.GONE else View.VISIBLE
     }
 
     private fun makeHolder(): Holder {
