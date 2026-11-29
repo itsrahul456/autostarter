@@ -277,7 +277,10 @@ class MainActivity : Activity() {
     }
 
     private fun pick(pkg: String) {
-        prefs().edit().putString("target", pkg).apply()
+        prefs().edit()
+            .putString("target", pkg)
+            .putBoolean("block", true)
+            .apply()
         startForegroundService(Intent(this, WatcherService::class.java))
         rebindBlocker()
         refresh()
