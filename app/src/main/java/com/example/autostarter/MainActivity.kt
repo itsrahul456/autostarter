@@ -2,7 +2,6 @@ package com.example.autostarter
 
 import android.Manifest
 import android.app.Activity
-import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -11,7 +10,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.service.notification.NotificationListenerService
 import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
@@ -24,7 +22,6 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
-import android.widget.Switch
 import android.widget.TextView
 
 class MainActivity : Activity() {
@@ -55,12 +52,6 @@ class MainActivity : Activity() {
     private lateinit var statusChip: TextView
     private lateinit var permBtn: Button
     private lateinit var stopBtn: Button
-    private lateinit var accessBtn: Button
-    private lateinit var battBtn: Button
-    private lateinit var notifBtn: Button
-    private lateinit var blockSwitch: Switch
-    private lateinit var blockInfo: TextView
-    private var updating = false
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -68,21 +59,6 @@ class MainActivity : Activity() {
         setColor(color)
         cornerRadius = dp(radiusDp).toFloat()
         if (stroke != null) setStroke(dp(1), stroke)
-    }
-
-    private fun smallBtn(label: String, fg: Int, back: Int, onClick: () -> Unit) = Button(this).apply {
-        text = label
-        isAllCaps = false
-        textSize = 11f
-        setTextColor(fg)
-        background = rounded(back, 12)
-        setPadding(dp(2), 0, dp(2), 0)
-        setOnClickListener { onClick() }
-    }
-
-    private fun listenerEnabled(): Boolean {
-        val s = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-        return s?.contains(packageName) == true
     }
 
     private fun prefs() = getSharedPreferences("cfg", MODE_PRIVATE)
@@ -99,14 +75,19 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
-            setPadding(dp(20), dp(16), dp(20), 0)
+            setPadding(dp(20), dp(20), dp(20), 0)
         }
 
         root.addView(TextView(this).apply {
             text = "AutoStarter"
-            textSize = 26f
+            textSize = 28f
             setTextColor(ink)
             typeface = Typeface.DEFAULT_BOLD
+        })
+        root.addView(TextView(this).apply {
+            text = "App ka data clear hote hi use dobara start karo"
+            textSize = 14f
+            setTextColor(muted)
         })
 
         // Status card
@@ -128,47 +109,20 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             addView(statusTitle)
             addView(statusSub)
-            addView(statusChip, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(6) })
+            addView(statusChip, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(8) })
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
             background = rounded(Color.WHITE, 16)
             elevation = dp(2).toFloat()
-            addView(statusIcon, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(12) })
+            addView(statusIcon, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(14) })
             addView(textCol, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
-        root.addView(card, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(12) })
+        root.addView(card, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(18) })
 
-        // Notification block card
-        blockSwitch = Switch(this).apply {
-            text = "Notification block"
-            textSize = 15f
-            setTextColor(ink)
-            typeface = Typeface.DEFAULT_BOLD
-            setOnCheckedChangeListener { _, checked ->
-                if (!updating) {
-                    prefs().edit().putBoolean("block", checked).apply()
-                    refresh()
-                }
-            }
-        }
-        blockInfo = TextView(this).apply {
-            textSize = 12f
-            setTextColor(muted)
-        }
-        val blockCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            background = rounded(Color.WHITE, 16)
-            elevation = dp(2).toFloat()
-            addView(blockSwitch)
-            addView(blockInfo)
-        }
-        root.addView(blockCard, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) })
-
-        // Overlay permission
+        // Overlay permission button
         permBtn = Button(this).apply {
             text = "Overlay permission do"
             isAllCaps = false
@@ -183,33 +137,17 @@ class MainActivity : Activity() {
                 )
             }
         }
-        root.addView(permBtn, LinearLayout.LayoutParams(MATCH, dp(44)).apply { topMargin = dp(10) })
+        root.addView(permBtn, LinearLayout.LayoutParams(MATCH, dp(48)).apply { topMargin = dp(12) })
 
-        // Button row
-        stopBtn = smallBtn("⏻ Off", Color.parseColor("#DC2626"), Color.parseColor("#FEE2E2")) { stopWatching() }
-        accessBtn = smallBtn("🔔 Access", Color.WHITE, primary) {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        // Off button
+        stopBtn = Button(this).apply {
+            text = "Band karo (Off)"
+            isAllCaps = false
+            setTextColor(Color.parseColor("#DC2626"))
+            background = rounded(Color.parseColor("#FEE2E2"), 12)
+            setOnClickListener { stopWatching() }
         }
-        battBtn = smallBtn("🔋 Battery", ink, Color.parseColor("#E5E7EB")) {
-            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-        }
-        notifBtn = smallBtn("⚙ Notif", ink, Color.parseColor("#E5E7EB")) {
-            val t = prefs().getString("target", null)
-            if (t != null) {
-                startActivity(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, t)
-                )
-            }
-        }
-        val btnRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(stopBtn, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(6) })
-            addView(accessBtn, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(6) })
-            addView(battBtn, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(6) })
-            addView(notifBtn, LinearLayout.LayoutParams(0, dp(42), 1f))
-        }
-        root.addView(btnRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
+        root.addView(stopBtn, LinearLayout.LayoutParams(MATCH, dp(48)).apply { topMargin = dp(8) })
 
         // Search box
         val search = EditText(this).apply {
@@ -228,7 +166,7 @@ class MainActivity : Activity() {
                 }
             })
         }
-        root.addView(search, LinearLayout.LayoutParams(MATCH, dp(46)).apply { topMargin = dp(10) })
+        root.addView(search, LinearLayout.LayoutParams(MATCH, dp(48)).apply { topMargin = dp(12) })
 
         // Package detection
         val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -267,22 +205,9 @@ class MainActivity : Activity() {
         appAdapter.notifyDataSetChanged()
     }
 
-    private fun rebindBlocker() {
-        try {
-            NotificationListenerService.requestRebind(
-                ComponentName(this, NotificationBlocker::class.java)
-            )
-        } catch (e: Exception) {
-        }
-    }
-
     private fun pick(pkg: String) {
-        prefs().edit()
-            .putString("target", pkg)
-            .putBoolean("block", true)
-            .apply()
+        prefs().edit().putString("target", pkg).apply()
         startForegroundService(Intent(this, WatcherService::class.java))
-        rebindBlocker()
         refresh()
         appAdapter.notifyDataSetChanged()
     }
@@ -302,10 +227,6 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         val target = prefs().getString("target", null)
-        val access = listenerEnabled()
-        val blockOn = prefs().getBoolean("block", true)
-
-        var label = target ?: ""
         if (target == null) {
             statusIcon.visibility = View.GONE
             statusTitle.text = "Koi app nahi chuni"
@@ -318,7 +239,7 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 statusIcon.setImageDrawable(null)
             }
-            label = try {
+            val label = try {
                 packageManager.getApplicationLabel(packageManager.getApplicationInfo(target, 0)).toString()
             } catch (e: Exception) {
                 target
@@ -327,21 +248,8 @@ class MainActivity : Activity() {
             statusSub.text = target
             setChip("● Active", Color.parseColor("#16A34A"), Color.parseColor("#DCFCE7"))
         }
-
-        updating = true
-        blockSwitch.isChecked = blockOn
-        updating = false
-        blockInfo.text = when {
-            target == null -> "Pehle neeche se app chuno"
-            !access -> "⚠ \"🔔 Access\" dabao aur AutoStarter Blocker on karo, tab block chalega"
-            blockOn -> "✓ $label ki notifications block ho rahi hain"
-            else -> "Block off hai"
-        }
-
         permBtn.visibility = if (Settings.canDrawOverlays(this)) View.GONE else View.VISIBLE
         stopBtn.visibility = if (target == null) View.GONE else View.VISIBLE
-        notifBtn.visibility = if (target == null) View.GONE else View.VISIBLE
-        accessBtn.visibility = if (access) View.GONE else View.VISIBLE
     }
 
     private fun makeHolder(): Holder {
