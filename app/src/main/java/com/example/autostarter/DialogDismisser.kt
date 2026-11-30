@@ -34,7 +34,7 @@ class DialogDismisser : AccessibilityService() {
         collect(root, sb)
         val all = sb.toString().lowercase()
         val about = all.contains("notif") || all.contains("सूचन")
-        if (!all.contains(label) || !about) return
+        if (!about) return
 
         for (id in denyIds) {
             val nodes = root.findAccessibilityNodeInfosByViewId(id)
